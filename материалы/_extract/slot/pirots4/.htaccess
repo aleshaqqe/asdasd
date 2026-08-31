@@ -1,0 +1,110 @@
+# ============================================================
+#  pirots4.no — .htaccess
+# ============================================================
+
+AddDefaultCharset UTF-8
+DirectoryIndex index.html
+
+# Запрет просмотра содержимого папок
+# (если хостинг отдаёт ошибку 500 — удалите эту строку)
+Options -Indexes
+
+# Корректные MIME-типы (на старых хостингах .webp может быть не прописан)
+<IfModule mod_mime.c>
+    AddType image/webp .webp
+    AddType image/svg+xml .svg
+    AddType text/css .css
+    AddType application/javascript .js
+</IfModule>
+
+# ------------------------------------------------------------
+#  Редиректы
+# ------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # --- HTTPS (работает и за Cloudflare/прокси) ---
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP:X-Forwarded-SSL} !=on
+    RewriteCond %{HTTP:CF-Visitor} !^\{"scheme":"https"\}$
+    RewriteCond %{SERVER_PORT} !^443$
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # --- www → без www ---
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L,NE]
+
+    # --- Нормализация двойных слэшей в пути ---
+    RewriteCond %{THE_REQUEST} ^[A-Z]+\s/+([^\s?]*?)/{2,}([^\s?]*)
+    RewriteRule ^ /%1/%2 [R=301,L,NE,QSA]
+
+    # http → https (вторая проверка — для хостингов за прокси/CDN)
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # www → без www (canonical: https://pirots4.no/)
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+
+    # /index.html → /
+    RewriteCond %{THE_REQUEST} \s/index\.html[\s?] [NC]
+    RewriteRule ^index\.html$ / [R=301,L]
+
+    # Партнёрский редирект /go/reg/ — все кнопки "Spill for ekte penger",
+    # "Få din bonus!", "Spill nå" на плитках игр, пункты меню и ссылки футера.
+    # Впишите целевую ссылку и раскомментируйте строку:
+    # RewriteRule ^go/reg/?$ https://ЦЕЛЕВАЯ-ССЫЛКА [R=302,L,NE]
+
+    # Редиректы кнопок "Spill nå" из блока «Лучшие казино» (js/casinos.js).
+    # Впишите ссылки и раскомментируйте нужные строки:
+    # RewriteRule ^go/first/?$   https://ССЫЛКА-КАЗИНО-1 [R=302,L,NE]
+    # RewriteRule ^go/second/?$  https://ССЫЛКА-КАЗИНО-2 [R=302,L,NE]
+    # RewriteRule ^go/third/?$   https://ССЫЛКА-КАЗИНО-3 [R=302,L,NE]
+    # RewriteRule ^go/fourth/?$  https://ССЫЛКА-КАЗИНО-4 [R=302,L,NE]
+    # RewriteRule ^go/fifth/?$   https://ССЫЛКА-КАЗИНО-5 [R=302,L,NE]
+</IfModule>
+
+# ------------------------------------------------------------
+#  Сжатие
+# ------------------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+    AddOutputFilterByType DEFLATE application/javascript application/json application/xml
+    AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# ------------------------------------------------------------
+#  Кэширование в браузере
+# ------------------------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/html               "access plus 1 hour"
+    ExpiresByType text/css                "access plus 1 month"
+    ExpiresByType application/javascript  "access plus 1 month"
+    ExpiresByType image/webp              "access plus 1 year"
+    ExpiresByType image/png               "access plus 1 year"
+    ExpiresByType image/svg+xml           "access plus 1 year"
+    ExpiresByType image/x-icon            "access plus 1 year"
+</IfModule>
+
+# ------------------------------------------------------------
+#  Заголовки безопасности
+# ------------------------------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+# Закрыть доступ к служебным файлам
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.(htaccess|htpasswd|git|env)">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+# Страница 404
+ErrorDocument 404 /404.html

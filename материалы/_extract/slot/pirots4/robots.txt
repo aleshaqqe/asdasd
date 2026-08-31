@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+# Партнёрские редиректы — не для индексации
+Disallow: /go/
+
+Sitemap: https://pirots4.no/sitemap.xml
